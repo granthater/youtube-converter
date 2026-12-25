@@ -23,6 +23,7 @@ import library
 import sounds
 
 HOST, PORT = "127.0.0.1", 8765
+PAGE = f"http://localhost:{PORT}/"
 KEEP_SECONDS = 60 * 60  # finished files are deleted from the temp folder after this
 VIDEO_QUALITIES = {"best", "1080", "720", "480"}
 AUDIO_QUALITIES = {"320", "192", "128"}
@@ -121,6 +122,22 @@ def clean_error(exc):
     return re.sub(r"^\[[^\]]+\]\s*(?:[\w-]{11}:\s*)?", "", text).strip() or "Something went wrong."
 
 
+def retry_refused(fetch, *args):
+    """YouTube now and then refuses (403) a link it has only just issued. Ask once more with a new one."""
+    try:
+        return fetch(*args)
+    except (yt_dlp.utils.DownloadError, library.ClipError, sounds.ClipError) as exc:
+        if "403" not in str(exc):
+            raise
+    time.sleep(2)
+    return fetch(*args)
+
+
+def fetch_with(opts, vid):
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        ydl.download([watch_url(vid)])
+
+
 def watch_url(vid):
     return f"https://www.youtube.com/watch?v={vid}"
 
@@ -141,6 +158,8 @@ def cut_audio(vid, fmt, quality, start, end, target):
     """Decode just this part and encode it once. Copying the stream instead can't cut exactly."""
     with yt_dlp.YoutubeDL(base_options() | {"format": BEST_AUDIO}) as ydl:
         info = ydl.extract_info(watch_url(vid), download=False)
+    # On some videos the link only starts working a few seconds after YouTube hands it out.
+    time.sleep(min(30, max(0, (info.get("available_at") or 0) + 1 - time.time())))
     headers = "".join(f"{k}: {v}\r\n" for k, v in (info.get("http_headers") or {}).items())
     codec = ["-c:a", "pcm_s16le"] if fmt == "wav" else ["-c:a", "libmp3lame", "-b:a", f"{quality}k"]
     sounds.ffmpeg_run(FFMPEG, "-headers", headers, "-ss", start, "-t", end - start, "-i", info["url"],
@@ -212,10 +231,9 @@ def download(job, vid, fmt, quality, start, end, clip_name):
 
         output = folder / f"out.{fmt}"
         if clip and fmt != "mp4":
-            cut_audio(vid, fmt, quality, start, end, output)
+            retry_refused(cut_audio, vid, fmt, quality, start, end, output)
         else:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([watch_url(vid)])
+            retry_refused(fetch_with, opts, vid)
 
         if not output.exists():
             raise UserError("The download finished but no file was produced.")
@@ -263,8 +281,20 @@ def show_user_error(exc):
     return jsonify(error=str(exc)), 400
 
 
+# YouTube refuses to play much label-owned music inside a page at a bare IP address (player error
+# 150), so the page lives at localhost. Browsers store data per address: take the saved line along.
+MOVE_PAGE = f"""<!DOCTYPE html><meta charset="utf-8"><title>YouTube converter</title>
+<meta name="referrer" content="origin"><script>
+let line = null;
+try {{ line = localStorage.getItem("compilation"); }} catch {{}}
+location.replace("{PAGE}" + (line ? "#line=" + encodeURIComponent(line) : ""));
+</script><a href="{PAGE}">Open the converter</a>"""
+
+
 @app.get("/")
 def home():
+    if request.host != f"localhost:{PORT}":
+        return MOVE_PAGE, {"Cache-Control": "no-store"}
     return app.send_static_file("index.html")
 
 
@@ -292,8 +322,7 @@ def api_waveform(vid):
                                          # YouTube's AAC versions run up to 0.1 s out of step with the
                                          # Opus ones that clips are cut from. The smallest Opus is plenty.
                                          "format_sort": ["lang", "acodec:opus", "+size"]}
-                with yt_dlp.YoutubeDL(opts) as ydl:
-                    ydl.download([watch_url(vid)])
+                retry_refused(fetch_with, opts, vid)
                 waveforms[vid] = sounds.peaks(FFMPEG, next(folder.glob("a.*")))
             except yt_dlp.utils.DownloadError as exc:
                 raise UserError(clean_error(exc))

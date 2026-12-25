@@ -102,6 +102,7 @@
       <p class="soft" id="meta"></p>
     </div>
     <div class="player" id="player"></div>
+    <p class="soft" id="playerNote" role="status" hidden>YouTube won't play this video outside its own site. You can still download it. For a clip, type the times or use the waveform.</p>
 
     <form id="convert" style="display:grid;gap:20px">
       <div class="row">
@@ -317,6 +318,14 @@
 </main>
 
 <script>
+/* The app used to live at 127.0.0.1; adopt the compilation line saved there (see MOVE_PAGE in app.py). */
+if (location.hash.startsWith("#line=")) {
+  try {
+    if (document.referrer === `http://127.0.0.1:${location.port}/` && localStorage.getItem("compilation") === null)
+      localStorage.setItem("compilation", decodeURIComponent(location.hash.slice(6)));
+  } catch { /* the line just starts empty */ }
+  history.replaceState(null, "", "/");
+}
 const $ = id => document.getElementById(id);
 const QUALITY = {
   mp4: [["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["best", "Highest available (up to 4K, bigger files)"]],
@@ -406,11 +415,13 @@ function loadPlayerApi() {
 }
 async function showPlayer(id) {
   clearInterval(previewTimer);
-  player?.destroy?.(); player = null;
+  player?.destroy?.(); player = null; $("playerNote").hidden = true;
   $("player").replaceChildren(document.createElement("div"));
   try { await loadPlayerApi(); } catch { return; }
   if (video.id !== id || player) return;
-  player = new YT.Player($("player").firstChild, { videoId: id, playerVars: { rel: 0, playsinline: 1 } });
+  player = new YT.Player($("player").firstChild, { videoId: id, playerVars: { rel: 0, playsinline: 1 }, events: {
+    onError: e => { if (video.id === id && [101, 150].includes(e.data)) $("playerNote").hidden = false; },
+  } });
 }
 const playerReady = () => typeof player?.getCurrentTime === "function";
 
