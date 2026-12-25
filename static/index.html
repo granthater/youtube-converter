@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube converter</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#eef1f0, #14191a);
+    --panel: light-dark(#ffffff, #1d2425);
+    --ink: light-dark(#17211f, #e6ecea);
+    --soft: light-dark(#56635f, #9aa8a4);
+    --line: light-dark(#cbd4d1, #37423f);
+    --accent: light-dark(#0b6b57, #4fc3a4);
+    --on-accent: light-dark(#ffffff, #08221b);
+    --bad: light-dark(#a72c1c, #ff9c8c);
+    --clip: light-dark(#257de0, #338ced);
+    --synth: light-dark(#f47230, #e76624);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 16px; }
+  h2 { font-size: 1.1rem; margin: 0; overflow-wrap: anywhere; }
+  p { margin: 0; }
+  .soft { color: var(--soft); font-size: .9rem; }
+  .bad { color: var(--bad); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input[type=text], select, button {
+    font: inherit; color: inherit; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; min-height: 44px;
+  }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+  #url { flex: 1 1 260px; min-width: 0; }
+  #message { margin-top: 12px; }
+  #video { margin-top: 24px; display: grid; gap: 20px; }
+  .player { aspect-ratio: 16/9; background: #000; border-radius: 6px; overflow: hidden; }
+  .player iframe, .player > div { width: 100%; height: 100%; border: 0; display: block; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+  .seg label { padding: 9px 18px; min-height: 42px; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(:checked) { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -4px; }
+  .check { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; min-height: 32px; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  #clip { display: grid; gap: 16px; padding-top: 12px; }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .times label { display: block; font-size: .9rem; color: var(--soft); margin-bottom: 4px; }
+  .times input { width: 7.5em; font-variant-numeric: tabular-nums; }
+  .range { position: relative; height: 28px; }
+  .range .rail, .range .fill { position: absolute; top: 12px; height: 4px; border-radius: 2px; }
+  .range .rail { left: 10px; right: 10px; background: var(--line); }
+  .range .fill { background: var(--accent); }
+  .range input { position: absolute; inset: 0; width: 100%; height: 28px; margin: 0; background: none; appearance: none; pointer-events: none; }
+  .range input::-webkit-slider-runnable-track { background: none; }
+  .range input::-webkit-slider-thumb { appearance: none; pointer-events: auto; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); cursor: grab; }
+  .range input::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); cursor: grab; }
+  canvas { display: block; width: 100%; }
+  #wave { height: 72px; margin: 0 10px; width: calc(100% - 20px); cursor: pointer; }
+  .detail { height: 60px; margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: ew-resize; touch-action: none; }
+  #marks { list-style: none; margin: 0; padding: 0; }
+  #marks li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  #marks input { flex: 1 1 140px; min-width: 0; }
+  #marks span { font-variant-numeric: tabular-nums; }
+  .job { border-top: 1px solid var(--line); padding: 12px 0; }
+  .job strong { overflow-wrap: anywhere; font-weight: 600; }
+  .job a { color: var(--accent); }
+  progress { width: 100%; height: 8px; accent-color: var(--accent); display: block; margin-top: 8px; }
+  @media (max-width: 480px) { .times { grid-template-columns: 1fr; } }
+</style>
+<link rel="stylesheet" href="/static/editor.css">
+<link rel="stylesheet" href="/static/match.css">
+</head>
+<body>
+<main>
+  <header class="row">
+    <h1>YouTube converter</h1>
+    <nav class="seg" aria-label="Section">
+      <label><input type="radio" name="view" value="download" checked>Download</label>
+      <label><input type="radio" name="view" value="compilation">Compilation</label>
+      <label><input type="radio" name="view" value="match">Sound Match</label>
+    </nav>
+  </header>
+  <div id="downloadView">
+  <form id="find" class="row">
+    <input type="text" id="url" placeholder="Paste a YouTube link" aria-label="YouTube link" autocomplete="off" spellcheck="false" autofocus>
+    <button class="primary" id="load">Load video</button>
+  </form>
+  <p id="message" class="bad" role="alert" hidden></p>
+
+  <section id="video" hidden>
+    <div>
+      <h2 id="title"></h2>
+      <p class="soft" id="meta"></p>
+    </div>
+    <div class="player" id="player"></div>
+
+    <form id="convert" style="display:grid;gap:20px">
+      <div class="row">
+        <fieldset class="seg" aria-label="Format">
+          <label><input type="radio" name="format" value="mp4" checked>MP4 video</label>
+          <label><input type="radio" name="format" value="mp3">MP3 audio</label>
+          <label><input type="radio" name="format" value="wav">WAV audio</label>
+        </fieldset>
+        <select id="quality" aria-label="Quality"></select>
+      </div>
+
+      <div>
+        <label class="check"><input type="checkbox" id="clipOn">Only download a clip</label>
+        <div id="clip" hidden>
+          <p class="soft" id="waveNote" role="status"></p>
+          <canvas id="wave" hidden></canvas>
+          <div class="range" id="range">
+            <div class="rail"></div><div class="fill" id="fill"></div>
+            <input type="range" id="startSlide" min="0" step="0.01" aria-label="Clip start">
+            <input type="range" id="endSlide" min="0" step="0.01" aria-label="Clip end">
+          </div>
+          <div class="times">
+            <div>
+              <label for="start">Start</label>
+              <div class="row"><input type="text" id="start" autocomplete="off"><button type="button" id="startNow">Use current time</button></div>
+              <canvas class="detail" id="startDetail" title="Drag to nudge the start" hidden></canvas>
+            </div>
+            <div>
+              <label for="end">End</label>
+              <div class="row"><input type="text" id="end" autocomplete="off"><button type="button" id="endNow">Use current time</button></div>
+              <canvas class="detail" id="endDetail" title="Drag to nudge the end" hidden></canvas>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="preview">Preview clip</button>
+            <button type="button" id="mark">Add to clip list</button>
+            <span id="length" class="soft" aria-live="polite"></span>
+          </div>
+          <div id="marksBox" hidden>
+            <p class="soft">These download together. Names are optional and go in the filename.</p>
+            <ul id="marks"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div><button class="primary" id="go">Download MP4</button></div>
+    </form>
+  </section>
+
+  <section id="jobs" style="margin-top:28px" aria-live="polite"></section>
+  </div>
+
+  <div id="editorView" hidden>
+    <p id="edMessage" class="bad" role="alert" hidden></p>
+    <div class="ed-top">
+      <section aria-label="Your clips" class="ed-library">
+        <div class="row ed-between">
+          <h2>Your clips</h2>
+          <button type="button" id="edPick">Add from computer</button>
+          <input type="file" id="edFiles" accept="video/*,.mkv" multiple hidden>
+        </div>
+        <p class="soft" id="edLibraryNote"></p>
+        <ul id="edLibrary"></ul>
+      </section>
+      <section aria-label="Preview">
+        <div class="ed-screen" id="edScreen">
+          <video playsinline preload="auto"></video><video playsinline preload="auto"></video>
+          <p id="edEmpty">Your compilation plays here</p>
+        </div>
+        <div class="row ed-controls">
+          <button type="button" class="primary" id="edPlay">Play</button>
+          <span id="edClock" class="ed-num"></span>
+        </div>
+      </section>
+    </div>
+
+    <section aria-label="Compilation line">
+      <div class="row ed-tools">
+        <button type="button" id="edSplit">Split here</button>
+        <button type="button" id="edUndo">Undo</button>
+        <button type="button" id="edRedo">Redo</button>
+        <button type="button" id="edClear">Clear line</button>
+        <label class="row soft ed-zoom">Zoom <input type="range" id="edZoom" min="0" max="5" step="0.1" value="0"></label>
+      </div>
+      <div class="ed-scroll" id="edScroll">
+        <div class="ed-ruler" id="edRuler"></div>
+        <div class="ed-track" id="edTrack"></div>
+        <div class="ed-head" id="edHead"></div>
+        <div class="ed-drop" id="edDrop" hidden></div>
+      </div>
+      <div class="ed-clip" id="edClip" hidden>
+        <h2 id="edClipName"></h2>
+        <div class="row">
+          <label>Start <input type="text" id="edIn" autocomplete="off"></label>
+          <label>End <input type="text" id="edOut" autocomplete="off"></label>
+          <label>Volume <input type="range" id="edVol" min="0" max="2" step="0.05"> <span id="edVolText" class="ed-num"></span></label>
+        </div>
+        <div class="row">
+          <button type="button" id="edLeft">Move earlier</button>
+          <button type="button" id="edRight">Move later</button>
+          <button type="button" id="edCopy">Duplicate</button>
+          <button type="button" id="edRemove">Remove from line</button>
+        </div>
+      </div>
+    </section>
+
+    <form id="edExport" class="row">
+      <input type="text" id="edName" value="My compilation" aria-label="File name" autocomplete="off">
+      <select id="edSize" aria-label="Video size">
+        <option value="1080">Widescreen 1080p</option>
+        <option value="720">Widescreen 720p</option>
+        <option value="2160">Widescreen 4K (slow)</option>
+        <option value="vertical">Vertical, for phones</option>
+        <option value="square">Square</option>
+      </select>
+      <button class="primary" id="edGo">Export MP4</button>
+    </form>
+    <div id="edJobs" aria-live="polite"></div>
+  </div>
+
+  <div id="matchView" hidden>
+    <p id="maMessage" class="bad" role="alert" hidden></p>
+    <div class="ma-top">
+      <section aria-label="Your sounds" class="ma-library">
+        <div class="row ed-between">
+          <h2>Your sounds</h2>
+          <button type="button" id="maPick">Add from computer</button>
+          <input type="file" id="maFiles" accept="audio/*,.mp3,.wav,.flac" multiple hidden>
+        </div>
+        <div class="row ma-filter">
+          <input type="text" id="maSearch" placeholder="Search" aria-label="Search sounds" autocomplete="off">
+          <select id="maKind" aria-label="Show type"></select>
+        </div>
+        <p class="soft" id="maLibraryNote"></p>
+        <ul id="maLibrary"></ul>
+      </section>
+
+      <section aria-label="Sound" id="maSound" hidden>
+        <h2 id="maTitle"></h2>
+        <canvas id="maWave"></canvas>
+        <div class="row">
+          <button type="button" class="primary" id="maPlay">Play</button>
+          <fieldset class="seg" aria-label="Speed">
+            <label><input type="radio" name="speed" value="1" checked>Full speed</label>
+            <label><input type="radio" name="speed" value="0.5">Half speed</label>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="maRepeat">Repeat</label>
+        </div>
+        <div class="row ma-select">
+          <label>From <input type="text" id="maFrom" autocomplete="off"></label>
+          <label>To <input type="text" id="maTo" autocomplete="off"></label>
+          <button type="button" id="maAll">Select all</button>
+          <button type="button" id="maWav">Save selection as WAV</button>
+        </div>
+        <p class="soft">Drag across the waveform to select one note. Everything below uses your selection.</p>
+
+        <div class="ma-notes">
+          <div><p class="soft"><i class="ma-key clip"></i>Clip note</p><strong id="maClipNote"></strong><p class="soft" id="maClipCents"></p></div>
+          <div><p class="soft"><i class="ma-key synth"></i>Synth note</p><strong id="maSynthNote"></strong><p class="soft" id="maSynthCents"></p></div>
+        </div>
+
+        <div class="ma-synth">
+          <div class="row">
+            <button type="button" id="maConnect">Connect synth</button>
+            <select id="maInput" aria-label="Audio input" hidden></select>
+            <select id="maSide" aria-label="Input channels" hidden>
+              <option value="stereo">Stereo</option><option value="left">Left input only</option><option value="right">Right input only</option>
+            </select>
+          </div>
+          <p class="soft" id="maSynthHelp">Plug the DeepMind into your audio interface, then connect. Your browser will ask to use the microphone; that means the interface.</p>
+          <div id="maCompare" hidden>
+            <div class="row">
+              <fieldset class="seg" aria-label="Listen to">
+                <label><input type="radio" name="listen" value="clip" checked>Hear clip</label>
+                <label><input type="radio" name="listen" value="synth">Hear synth</label>
+              </fieldset>
+              <button type="button" id="maLevel">Match volume</button>
+              <label class="row soft">Synth volume <input type="range" id="maGain" min="-24" max="24" step="0.5" value="0"> <span id="maGainText" class="ed-num"></span></label>
+            </div>
+            <p class="soft" id="maLevelNote" role="status">Press A to switch. Turn off direct monitoring on your interface, or you'll hear the synth twice.</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="row ed-between">
+            <h2>Tone</h2>
+            <p class="soft"><i class="ma-key clip"></i>Clip &nbsp; <i class="ma-key synth"></i>Synth (last note played)</p>
+          </div>
+          <canvas id="maSpectrum" role="img" aria-label="Bass to treble balance of the clip and the synth"></canvas>
+          <p class="soft ed-num" id="maReadout">&nbsp;</p>
+          <table id="maBands" hidden>
+            <thead><tr><th>Share of the sound</th><th>Clip</th><th>Synth</th><th>Synth vs clip</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p id="maAdvice"></p>
+        </div>
+
+        <form id="maForm">
+          <h2>Matching notes</h2>
+          <div class="ma-fields">
+            <label>Name <input type="text" name="name" maxlength="200" autocomplete="off"></label>
+            <label>Song <input type="text" name="song" maxlength="200" autocomplete="off"></label>
+            <label>Type <select name="type"></select></label>
+            <label>DeepMind patch <input type="text" name="patch" maxlength="100" autocomplete="off"></label>
+          </div>
+          <label>Settings that got close <textarea name="notes" rows="4" maxlength="5000"></textarea></label>
+          <div class="row ed-between"><span class="soft" id="maSaved" role="status">Changes save by themselves.</span><button type="button" id="maDelete">Delete sound</button></div>
+        </form>
+      </section>
+      <p id="maNone" class="soft">Pick a sound on the left to start matching.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const QUALITY = {
+  mp4: [["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["best", "Highest available (up to 4K, bigger files)"]],
+  wav: [["16", "16-bit, for a DAW or sampler"]],
+  mp3: [["320", "320 kbps"], ["192", "192 kbps"], ["128", "128 kbps"]],
+};
+let video = null, player = null, previewTimer = null, loadCount = 0;
+let marks = [], peaks = null, peaksFor = null;   // marked clips; waveform levels, 100 a second
+
+const format = () => document.querySelector("[name=format]:checked").value;
+
+function parseTime(text) {
+  text = text.trim();
+  if (!/^(\d+:){0,2}\d+(\.\d+)?$/.test(text)) return null;
+  return text.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
+}
+function showTime(sec, places = 1) {
+  const unit = 10 ** places, ticks = Math.round(sec * unit), whole = Math.floor(ticks / unit);
+  const h = Math.floor(whole / 3600), m = Math.floor(whole / 60) % 60, f = ticks % unit;
+  const ss = String(whole % 60).padStart(2, "0") + (f ? "." + String(f).padStart(places, "0").replace(/0+$/, "") : "");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+/* Canvas helpers shared by the tabs. */
+function brush(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio || 1;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext("2d"); g.scale(dpr, dpr);
+  return { g, w, h };
+}
+function colour(name) { document.documentElement.style.outlineColor = `var(${name})`; return getComputedStyle(document.documentElement).outlineColor; }
+function say(text) { $("message").textContent = text || ""; $("message").hidden = !text; }
+
+async function api(path, body) {
+  let res;
+  try {
+    res = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error("The converter isn't running. Open \"Start converter\" again.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+/* ---- loading a video ---- */
+$("find").addEventListener("submit", async e => {
+  e.preventDefault();
+  const url = $("url").value.trim();
+  if (!url) return say("Paste a YouTube link first.");
+  const mine = ++loadCount;
+  say(""); $("load").disabled = true; $("load").textContent = "Loading…";
+  try {
+    const info = await api("/api/info", { url });
+    if (mine !== loadCount) return;
+    if (video?.id !== info.id) { marks = []; peaks = null; $("waveNote").textContent = ""; }
+    video = info;
+    $("title").textContent = info.title;
+    $("meta").textContent = [info.channel, info.duration && showTime(info.duration)].filter(Boolean).join(" · ");
+    $("video").hidden = false;
+    const max = info.duration || 0;
+    $("startSlide").max = $("endSlide").max = max;
+    $("range").hidden = !max;
+    $("start").value = "0:00";
+    $("end").value = max ? showTime(max) : "";
+    drawMarks(); syncClip();
+    showPlayer(info.id);
+    if (info.live) say("This is a live stream, so it can't be downloaded until it ends.");
+    $("go").disabled = info.live;
+  } catch (err) {
+    say(err.message);
+  } finally {
+    $("load").disabled = false; $("load").textContent = "Load video";
+  }
+});
+$("url").addEventListener("paste", () => setTimeout(() => $("find").requestSubmit()));
+
+/* ---- YouTube preview player ---- */
+let playerApi = null;
+function loadPlayerApi() {
+  return playerApi ??= new Promise((done, fail) => {
+    window.onYouTubeIframeAPIReady = done;
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { playerApi = null; fail(); };
+    document.head.append(s);
+  });
+}
+async function showPlayer(id) {
+  clearInterval(previewTimer);
+  player?.destroy?.(); player = null;
+  $("player").replaceChildren(document.createElement("div"));
+  try { await loadPlayerApi(); } catch { return; }
+  if (video.id !== id || player) return;
+  player = new YT.Player($("player").firstChild, { videoId: id, playerVars: { rel: 0, playsinline: 1 } });
+}
+const playerReady = () => typeof player?.getCurrentTime === "function";
+
+/* ---- format and clip controls ---- */
+function syncFormat() {
+  $("quality").replaceChildren(...QUALITY[format()].map(([v, t]) => new Option(t, v)));
+  syncClip();
+}
+function clipProblem() {
+  const a = parseTime($("start").value), b = parseTime($("end").value);
+  if (a === null || b === null) return "Enter times like 1:23 or 1:02:03.";
+  if (b <= a) return "The end has to be after the start.";
+  if (video?.duration && a >= video.duration) return "The start is past the end of the video.";
+  return "";
+}
+function syncClip() {
+  const on = $("clipOn").checked, bad = on ? clipProblem() : "";
+  $("clip").hidden = !on;
+  const many = on ? marks.length : 0;
+  $("go").textContent = `Download ${many ? `${many} clip${many > 1 ? "s" : ""} as ` : on ? "clip as " : ""}${format().toUpperCase()}`;
+  if (on) loadWave();
+  const a = parseTime($("start").value), b = parseTime($("end").value), max = video?.duration;
+  if (a !== null) $("startSlide").value = a;
+  if (b !== null) $("endSlide").value = b;
+  if (max) {
+    const left = 100 * $("startSlide").value / max, right = 100 * $("endSlide").value / max;
+    $("fill").style.left = `calc(10px + (100% - 20px) * ${left / 100})`;
+    $("fill").style.width = `calc((100% - 20px) * ${Math.max(0, right - left) / 100})`;
+    // Keep the start handle reachable when both sit at the far end.
+    $("startSlide").style.zIndex = left > 50 ? 2 : 1;
+    $("endSlide").style.zIndex = left > 50 ? 1 : 2;
+  }
+  $("length").textContent = bad || `Clip length: ${showTime(Math.min(b ?? 0, max || Infinity) - (a ?? 0), 2)}`;
+  $("length").classList.toggle("bad", !!bad);
+  $("preview").disabled = $("mark").disabled = !!bad;
+  drawWave();
+}
+document.querySelectorAll("[name=format]").forEach(r => r.addEventListener("change", syncFormat));
+$("clipOn").addEventListener("change", syncClip);
+for (const which of ["start", "end"]) {
+  $(which).addEventListener("input", syncClip);
+  $(which + "Slide").addEventListener("input", () => {
+    const a = $("startSlide"), b = $("endSlide");
+    if (+a.value > +b.value) (which === "start" ? a : b).value = (which === "start" ? b : a).value;
+    $(which).value = showTime(+$(which + "Slide").value, 2);
+    syncClip();
+  });
+  $(which + "Slide").addEventListener("change", () => {
+    if (playerReady()) player.seekTo(+$(which + "Slide").value, true);
+  });
+  $(which + "Now").addEventListener("click", () => {
+    if (!playerReady()) return say("The preview isn't available for this video. Type the time instead.");
+    $(which).value = showTime(player.getCurrentTime(), 2);
+    syncClip();
+  });
+}
+/* ---- waveform: overview behind the slider, plus a close-up around each cut ---- */
+const DETAIL = 3;   // seconds shown in a close-up
+async function loadWave() {
+  if (!video || video.live || peaksFor === video.id) return;
+  const id = peaksFor = video.id;
+  peaks = null; $("waveNote").textContent = "Loading the waveform…";
+  try {
+    const res = await fetch(`/api/waveform/${id}`);
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "The waveform couldn't be loaded.");
+    const data = new Uint8Array(await res.arrayBuffer());
+    if (peaksFor !== id) return;
+    peaks = data; $("waveNote").textContent = "Drag the close-ups under Start and End to cut exactly on a note.";
+  } catch (e) {
+    if (peaksFor === id) $("waveNote").textContent = `${e.message} You can still set times.`;
+  }
+  drawWave();
+}
+function drawWave() {
+  const on = !!peaks && peaksFor === video?.id && !!video.duration;
+  for (const id of ["wave", "startDetail", "endDetail"]) $(id).hidden = !on;
+  if (!on || $("clip").hidden || $("downloadView").hidden) return;
+  const a = parseTime($("start").value) ?? 0, b = parseTime($("end").value) ?? video.duration;
+  const used = colour("--accent"), rest = colour("--line"), cut = colour("--bad");
+  const paint = (canvas, from, to, mark) => {
+    const { g, w, h } = brush(canvas), per = (to - from) / w;
+    for (let x = 0; x < w; x++) {
+      const t = from + x * per, i = Math.floor(t * 100), n = Math.max(1, Math.ceil(per * 100));
+      if (i + n <= 0 || i >= peaks.length) continue;
+      let top = 0;
+      for (let k = Math.max(0, i); k < i + n && k < peaks.length; k++) if (peaks[k] > top) top = peaks[k];
+      const tall = Math.max(1, top / 255 * (h - 4));
+      g.fillStyle = t >= a && t < b ? used : rest;
+      g.fillRect(x, (h - tall) / 2, 1, tall);
+    }
+    if (mark) { g.fillStyle = cut; g.fillRect(w / 2 - 1, 0, 2, h); }
+  };
+  paint($("wave"), 0, video.duration, false);
+  paint($("startDetail"), a - DETAIL / 2, a + DETAIL / 2, true);
+  paint($("endDetail"), b - DETAIL / 2, b + DETAIL / 2, true);
+}
+$("wave").addEventListener("click", e => {
+  if (playerReady()) player.seekTo(e.offsetX / $("wave").clientWidth * video.duration, true);
+});
+for (const which of ["start", "end"]) {
+  $(which + "Detail").addEventListener("pointerdown", e => {
+    const canvas = e.currentTarget, x0 = e.clientX, t0 = parseTime($(which).value);
+    if (t0 === null) return;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.onpointermove = m => {
+      const t = t0 - (m.clientX - x0) * DETAIL / canvas.clientWidth;
+      $(which).value = showTime(Math.max(0, Math.min(t, video.duration)), 2);
+      syncClip();
+    };
+    canvas.onpointerup = canvas.onpointercancel = () => { canvas.onpointermove = null; };
+  });
+}
+addEventListener("resize", () => drawWave());
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawWave());
+
+/* ---- several clips from one video ---- */
+function drawMarks() {
+  $("marksBox").hidden = !marks.length;
+  $("marks").replaceChildren(...marks.map((m, n) => {
+    const li = document.createElement("li"), times = document.createElement("span"), name = document.createElement("input");
+    times.textContent = `${showTime(m.start, 2)} to ${showTime(m.end, 2)}`;
+    name.type = "text"; name.value = m.name; name.maxLength = 60; name.placeholder = "Name, like intro pad";
+    name.setAttribute("aria-label", `Name for clip ${n + 1}`);
+    name.oninput = () => { m.name = name.value; };
+    name.onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
+    const button = (text, act) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = text; b.setAttribute("aria-label", `${text} clip ${n + 1}`); b.onclick = act; return b;
+    };
+    li.append(times, name, button("Play", () => {
+      $("start").value = showTime(m.start, 2); $("end").value = showTime(m.end, 2); syncClip(); $("preview").click();
+    }), button("Remove", () => { marks.splice(n, 1); drawMarks(); syncClip(); }));
+    return li;
+  }));
+}
+$("mark").addEventListener("click", () => {
+  const end = Math.min(parseTime($("end").value), video.duration || Infinity);
+  marks.push({ start: parseTime($("start").value), end, name: "" });
+  drawMarks(); syncClip();
+});
+
+$("preview").addEventListener("click", () => {
+  if (!playerReady()) return say("The preview isn't available for this video.");
+  const end = parseTime($("end").value);
+  clearInterval(previewTimer);
+  player.seekTo(parseTime($("start").value), true);
+  player.playVideo();
+  let started = false;
+  previewTimer = setInterval(() => {
+    const now = player.getCurrentTime();
+    if (now < end) started = true;
+    else if (started) { player.pauseVideo(); clearInterval(previewTimer); }
+  }, 100);
+});
+
+/* ---- downloads ---- */
+$("convert").addEventListener("submit", e => {
+  e.preventDefault();
+  const clip = $("clipOn").checked, list = clip ? marks : [];
+  if (clip && !list.length && clipProblem()) return say(clipProblem());
+  say("");
+  const base = { url: `https://youtu.be/${video.id}`, format: format(), quality: $("quality").value };
+  if (list.length) for (const m of list) download({ ...base, start: m.start, end: m.end, name: m.name });
+  else download({ ...base, start: clip ? $("start").value : "", end: clip ? $("end").value : "" });
+});
+async function download(request) {
+  const box = document.createElement("div"), name = document.createElement("strong");
+  const note = document.createElement("p"), bar = document.createElement("progress");
+  box.className = "job"; note.className = "soft"; bar.max = 100;
+  name.textContent = request.name || video.title; note.textContent = "Starting";
+  box.append(name, note, bar);
+  $("jobs").prepend(box);
+  try {
+    const { id } = await api("/api/jobs", request);
+    for (;;) {
+      const job = await api(`/api/jobs/${id}`);
+      if (job.status === "error") throw new Error(job.error);
+      if (job.status === "done") {
+        const link = document.createElement("a");
+        link.href = `/api/jobs/${id}/file`; link.download = job.name; link.textContent = "Save again";
+        name.textContent = job.name;
+        note.textContent = `Saved to your browser's downloads (${(job.size / 1048576).toFixed(1)} MB). `;
+        if (job.kept) note.append(`Also added to the ${job.kept} tab. `);
+        note.append(link); bar.remove();
+        window.refreshLibrary?.(); window.refreshSounds?.();
+        link.click();
+        return;
+      }
+      note.textContent = job.stage + (job.percent == null ? "…" : ` ${Math.round(job.percent)}%`);
+      if (job.percent == null) bar.removeAttribute("value"); else bar.value = job.percent;
+      await new Promise(r => setTimeout(r, 500));
+    }
+  } catch (err) {
+    note.textContent = err.message; note.classList.add("bad"); bar.remove();
+  }
+}
+syncFormat();
+</script>
+<script src="/static/editor.js"></script>
+<script src="/static/dsp.js"></script>
+<script src="/static/match.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+header.row { justify-content: space-between; margin-bottom: 20px; }
+header h1 { margin: 0; }
+body.editing main { max-width: 1200px; }
+#editorView { display: grid; gap: 24px; }
+#editorView > * { min-width: 0; }
+.ed-num { font-variant-numeric: tabular-nums; }
+.ed-between { justify-content: space-between; }
+.ed-top { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.8fr); gap: 24px; }
+.ed-library { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ed-library.over { outline: 2px dashed var(--accent); outline-offset: 6px; }
+#edLibrary { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1 1 0; min-height: 260px; }
+#edLibrary li { display: grid; grid-template-columns: 84px 1fr; gap: 4px 10px; padding: 10px 4px 10px 0; border-top: 1px solid var(--line); }
+#edLibrary img { width: 84px; height: 48px; object-fit: cover; background: #000; border-radius: 4px; grid-row: span 2; }
+#edLibrary p { font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#edLibrary button { min-height: 32px; padding: 3px 10px; font-size: .9rem; }
+#edLibrary .ed-num { margin-right: auto; }
+.ed-screen { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 6px; overflow: hidden; }
+.ed-screen.vertical, .ed-screen.square { max-height: 460px; margin: 0 auto; }
+.ed-screen.vertical { aspect-ratio: 9/16; }
+.ed-screen.square { aspect-ratio: 1; }
+.ed-screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; visibility: hidden; }
+.ed-screen video.on { visibility: visible; }
+.ed-screen p { position: absolute; inset: 0; display: grid; place-items: center; color: #b9c4c1; padding: 16px; text-align: center; }
+.ed-controls { margin-top: 10px; }
+#edPlay { min-width: 90px; }
+.ed-tools { margin-bottom: 10px; }
+.ed-zoom { margin-left: auto; }
+.ed-scroll { position: relative; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding-bottom: 8px; }
+.ed-ruler { position: relative; height: 26px; cursor: pointer; font-size: .75rem; color: var(--soft); min-width: 100%; touch-action: none; }
+.ed-ruler span { position: absolute; top: 4px; padding-left: 4px; border-left: 1px solid var(--line); height: 22px; white-space: nowrap; pointer-events: none; }
+.ed-track { position: relative; height: 84px; min-width: 100%; }
+.ed-track > p { padding: 28px 16px; }
+.ed-item { position: absolute; top: 0; height: 84px; border: 2px solid var(--panel); border-radius: 6px; overflow: hidden; background: #26302e repeat-x left center / auto 100%; cursor: grab; user-select: none; touch-action: pan-x; }
+.ed-item:focus-visible { outline-offset: -2px; }
+.ed-item.sel { border-color: var(--accent); }
+.ed-item.moving { opacity: .45; cursor: grabbing; }
+.ed-item b { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 12px; font-size: .75rem; font-weight: 400; color: #fff; background: rgb(0 0 0 / .68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-item i { position: absolute; top: 0; bottom: 0; width: 10px; background: var(--accent); cursor: ew-resize; display: none; touch-action: none; }
+.ed-item.sel i { display: block; }
+.ed-item i:first-of-type { left: 0; }
+.ed-item i:last-of-type { right: 0; }
+.ed-head, .ed-drop { position: absolute; top: 0; left: 0; width: 2px; height: 110px; pointer-events: none; }
+.ed-head { background: var(--bad); }
+.ed-drop { background: var(--accent); width: 4px; }
+.ed-clip { display: grid; gap: 10px; margin-top: 14px; }
+.ed-clip label { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.ed-clip input[type=text] { width: 6.5em; font-variant-numeric: tabular-nums; }
+#editorView input[type=range] { accent-color: var(--accent); }
+#edExport { border-top: 1px solid var(--line); padding-top: 20px; }
+#edName { flex: 1 1 220px; min-width: 0; }
+@media (max-width: 760px) { .ed-top { grid-template-columns: minmax(0, 1fr); } .ed-top > :last-child { order: -1; } }

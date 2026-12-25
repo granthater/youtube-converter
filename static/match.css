@@ -1,0 +1,34 @@
+.ma-top { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2.2fr); gap: 32px; align-items: start; }
+.ma-library { display: grid; gap: 8px; min-width: 0; }
+.ma-library.over { outline: 2px dashed var(--accent); outline-offset: 6px; }
+.ma-filter { flex-wrap: nowrap; }
+.ma-filter input { flex: 1; min-width: 0; }
+#maLibrary { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow-y: auto; }
+#maLibrary button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 10px 8px; overflow-wrap: anywhere; }
+#maLibrary button:focus-visible { outline-offset: -2px; }
+#maLibrary button[aria-pressed=true] { background: var(--panel); box-shadow: inset 4px 0 var(--accent); padding-left: 14px; }
+#maLibrary button span { display: block; }
+#maSound { display: grid; gap: 14px; min-width: 0; }
+#maSound > * { min-width: 0; }
+#maWave { height: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: crosshair; touch-action: none; }
+.ma-select input { width: 6.5em; font-variant-numeric: tabular-nums; }
+.ma-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-block: 1px solid var(--line); padding: 14px 0; }
+.ma-notes strong { display: block; font-size: 2rem; line-height: 1.2; min-height: 1.2em; }
+.ma-key { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.ma-key.clip { background: var(--clip); }
+.ma-key.synth { background: var(--synth); }
+.ma-synth, #maCompare { display: grid; gap: 10px; }
+#maInput { max-width: 100%; }
+#maSpectrum { height: 260px; margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+#maBands { border-collapse: collapse; width: 100%; margin: 8px 0; font-variant-numeric: tabular-nums; font-size: .9rem; }
+#maBands th, #maBands td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); font-weight: 400; }
+#maBands th { color: var(--soft); }
+#maBands th:first-child, #maBands td:first-child { text-align: left; }
+#maForm { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
+.ma-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#maForm label { display: grid; gap: 4px; font-size: .9rem; color: var(--soft); min-width: 0; }
+#maForm input, #maForm select, #maForm textarea { width: 100%; font-size: 1rem; color: var(--ink); }
+textarea { font: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; resize: vertical; }
+#matchView input[type=range] { accent-color: var(--accent); }
+@media (max-width: 760px) { .ma-top { grid-template-columns: minmax(0, 1fr); } #maLibrary { max-height: 260px; } }
+@media (max-width: 480px) { .ma-fields { grid-template-columns: 1fr; } }
